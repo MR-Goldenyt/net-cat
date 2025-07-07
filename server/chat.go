@@ -1,8 +1,9 @@
 package server
 
 import (
-	"TCPChat/utils"
 	"sync"
+
+	"TCPChat/utils"
 )
 
 const MAX_CLIENTS = 10
@@ -28,6 +29,9 @@ func broadcaster() {
 }
 
 func broadcast(msg string) {
+	if valid := utils.IsPrintableASCII(msg); !valid {
+		return
+	}
 	broadcastCh <- msg
 
 	utils.LogMessage(msg)
@@ -41,4 +45,13 @@ func sendHistory(client *Client) {
 
 func addToHistory(msg string) {
 	messageLog = append(messageLog, msg)
+}
+
+func isNameTaken(name string) bool {
+	for _, client := range clients {
+		if client.Name == name {
+			return true
+		}
+	}
+	return false
 }

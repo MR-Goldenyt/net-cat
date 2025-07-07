@@ -4,8 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"net"
-	"TCPChat/utils"
 	"strings"
+
+	"TCPChat/utils"
 )
 
 type Client struct {
@@ -20,12 +21,37 @@ func handleClient(conn net.Conn) {
 	conn.Write([]byte(utils.GetWelcomeMessage()))
 
 	reader := bufio.NewReader(conn)
-	name, _ := reader.ReadString('\n')
-	name = strings.TrimSpace(name)
+	name := ""
 
-	if name == "" {
-		conn.Write([]byte("Invalid name. Connection closed.\n"))
-		return
+	for {
+		conn.Write([]byte("[ENTER YOUR NAME]: "))
+		rawName, err := reader.ReadString('\n')
+		if err != nil {
+			return
+		}
+		name = strings.TrimSpace(rawName)
+
+		clientsLock.Lock()
+
+		if name == "" || name == "console" {
+			conn.Write([]byte("Invalid name. Try again.\n"))
+			clientsLock.Unlock()
+			continue
+		}
+
+		if len(clients) >= MAX_CLIENTS {
+			conn.Write([]byte("Server is full. Try again later.\n"))
+			clientsLock.Unlock()
+			return
+		}
+
+		if isNameTaken(name) {
+			conn.Write([]byte("This name is already in use. Try again.\n"))
+			clientsLock.Unlock()
+			continue
+		}
+		clientsLock.Unlock()
+		break
 	}
 
 	client := &Client{Name: name, Conn: conn, Ch: make(chan string)}
@@ -36,8 +62,10 @@ func handleClient(conn net.Conn) {
 
 	go writeToClient(client)
 
-	broadcast(fmt.Sprintf("%s has joined our chat...", client.Name))
 	sendHistory(client)
+	joinMsg := utils.FormatMessage("console",fmt.Sprintf("%s has joined our chat...", client.Name))
+	addToHistory(joinMsg)
+	broadcast(joinMsg)	
 
 	scanner := bufio.NewScanner(conn)
 	for scanner.Scan() {
@@ -55,7 +83,9 @@ func handleClient(conn net.Conn) {
 	close(client.Ch)
 	clientsLock.Unlock()
 
-	broadcast(fmt.Sprintf("%s has left our chat...", client.Name))
+	leaveMsg := utils.FormatMessage("console",fmt.Sprintf("%s has left our chat...", client.Name))
+	addToHistory(leaveMsg)
+	broadcast(leaveMsg)
 }
 
 func writeToClient(client *Client) {

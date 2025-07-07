@@ -49,8 +49,7 @@ func GetWelcomeMessage() string {
 		" |    `.       | `' \\Zq\n" +
 		"_)      \\.___.,|     .'\n" +
 		"\\____   )MMMMMP|   .'\n" +
-		"     `-'       `--'\n" +
-		"[ENTER YOUR NAME]: "
+		"     `-'       `--'\n"
 }
 
 func FormatMessage(name, msg string) string {
@@ -61,7 +60,7 @@ func FormatMessage(name, msg string) string {
 func LogMessage(message string) {
 	logOnce.Do(func() {
 		var err error
-		logFile, err = os.OpenFile("logs/chat.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+		logFile, err = os.OpenFile("logs/chat.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 		if err != nil {
 			log.Fatalf("Failed to open log file: %v", err)
 		}
@@ -71,4 +70,13 @@ func LogMessage(message string) {
 	defer logMutex.Unlock()
 
 	logFile.WriteString(message + "\n")
+}
+
+func IsPrintableASCII(s string) bool {
+	for _, r := range s {
+		if r < 32 || r > 126 {
+			return false
+		}
+	}
+	return true
 }

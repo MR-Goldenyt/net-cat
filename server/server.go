@@ -31,15 +31,6 @@ func (s *Server) Start() {
 			continue
 		}
 
-		clientsLock.Lock()
-		if len(clients) >= MAX_CLIENTS {
-			clientsLock.Unlock()
-			conn.Write([]byte("Server is full. Try again later.\n"))
-			conn.Close()
-			continue
-		}
-		clientsLock.Unlock()
-
 		go handleClient(conn)
 	}
 }
