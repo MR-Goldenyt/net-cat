@@ -4,15 +4,18 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"strconv"
+	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
 var (
 	logFile  *os.File
-	logOnce  sync.Once
 	logMutex sync.Mutex
+	Done     = make(chan bool, 1)
 )
 
 const DEFAULT_PORT = "8989"
@@ -22,10 +25,15 @@ func ParsePort() string {
 		return DEFAULT_PORT
 	}
 
-	_, err := strconv.Atoi(os.Args[1])
+	n, err := strconv.Atoi(os.Args[1])
 
 	if len(os.Args) != 2 || err != nil {
 		fmt.Println("[USAGE]: ./TCPChat $port")
+		os.Exit(1)
+	}
+
+	if n < 1024 || n > 65535 {
+		fmt.Printf("invalid port: %v. Port must be a number between 1024 and 65535\n", n)
 		os.Exit(1)
 	}
 
@@ -57,21 +65,6 @@ func FormatMessage(name, msg string) string {
 	return fmt.Sprintf("[%s][%s]:%s", timestamp, name, msg)
 }
 
-func LogMessage(message string) {
-	logOnce.Do(func() {
-		var err error
-		logFile, err = os.OpenFile("logs/chat.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-		if err != nil {
-			log.Fatalf("Failed to open log file: %v", err)
-		}
-	})
-
-	logMutex.Lock()
-	defer logMutex.Unlock()
-
-	logFile.WriteString(message + "\n")
-}
-
 func IsPrintableASCII(s string) bool {
 	for _, r := range s {
 		if r < 32 || r > 126 {
@@ -79,4 +72,79 @@ func IsPrintableASCII(s string) bool {
 		}
 	}
 	return true
+}
+
+func FormatName(name string) string {
+	var result []rune
+	spaceSeen := false
+
+	for _, r := range name {
+		if r == ' ' {
+			if !spaceSeen {
+				result = append(result, ' ')
+				spaceSeen = true
+			}
+		} else {
+			result = append(result, r)
+			spaceSeen = false
+		}
+	}
+
+	return strings.ReplaceAll(string(result), " ", "_")
+}
+
+func CreateLogFile() {
+	timestamp := time.Now().Format("2006-01-02_15-04-05")
+	filename := "./logs/" + timestamp + ".log"
+
+	err := os.MkdirAll("./logs", 0755)
+	if err != nil {
+		log.Fatalf("Failed to create logs directory: %v", err)
+	}
+
+	logFile, err = os.OpenFile(filename, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		log.Fatalf("Failed to open log file: %v", err)
+	}
+
+	LogMessage(FormatMessage("console", "Server started"))
+}
+
+func LogMessage(message string) {
+	logMutex.Lock()
+	defer logMutex.Unlock()
+
+	if logFile == nil {
+		return
+	}
+
+	_, err := logFile.WriteString(message + "\n")
+	if err != nil {
+		fmt.Printf("failed to write to log file: %v\n", err)
+		return
+	}
+	logFile.Sync()
+}
+
+func CloseLogFile() {
+	logMutex.Lock()
+	defer logMutex.Unlock()
+
+	if logFile != nil {
+		logFile.Close()
+		logFile = nil
+	}
+}
+
+func HandleGracefulExit() {
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+
+	sig := <-sigChan
+	fmt.Printf("\nCaught signal: %v. Shutting down gracefully...\n", sig)
+
+	LogMessage(FormatMessage("console", "Server shutting down"))
+	CloseLogFile()
+
+	Done <- true
 }

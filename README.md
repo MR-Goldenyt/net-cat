@@ -51,6 +51,8 @@ tcpchat/
 ## ✍️ Authors
 
 * **Yousif Muhammad**
+* **Hasan Alahmed**
+* **Shaikha Alkaabi**
 
 ---
 

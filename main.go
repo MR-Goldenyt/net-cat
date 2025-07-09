@@ -3,11 +3,17 @@ package main
 import (
 	"TCPChat/server"
 	"TCPChat/utils"
+	"fmt"
+	"os"
 )
 
 func main() {
-	port := utils.ParsePort() // Parse the port from args or default
+	port := utils.ParsePort()
+	go utils.HandleGracefulExit()
+	s := server.NewServer(port)
+	go s.Start()
 
-	s := server.NewServer(port) // Create a new Server instance
-	s.Start()                   // Start listening and handling clients
+	<-utils.Done
+	fmt.Println("Program exited cleanly.")
+	os.Exit(0)
 }

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"TCPChat/utils"
 	"fmt"
 	"net"
 )
@@ -21,6 +22,7 @@ func (s *Server) Start() {
 	}
 	defer listener.Close()
 	fmt.Println("Listening on the port:", s.Port)
+	utils.CreateLogFile()
 
 	go broadcaster()
 

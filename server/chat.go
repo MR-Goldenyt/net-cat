@@ -6,33 +6,41 @@ import (
 	"TCPChat/utils"
 )
 
+type BroadcastMessage struct {
+	Msg     string
+	Exclude *Client
+}
+
 const MAX_CLIENTS = 10
 
 var (
 	clients     = make(map[interface{}]*Client)
 	clientsLock sync.Mutex
-	broadcastCh = make(chan string)
+	broadcastCh = make(chan BroadcastMessage)
 	messageLog  []string
 )
 
 func broadcaster() {
-	for msg := range broadcastCh {
+	for bmsg := range broadcastCh {
 		clientsLock.Lock()
 		for _, client := range clients {
-			select {
-			case client.Ch <- msg:
-			default:
+			if client != bmsg.Exclude {
+				select {
+				case client.Ch <- bmsg.Msg:
+				default:
+				}
 			}
+
 		}
 		clientsLock.Unlock()
 	}
 }
 
-func broadcast(msg string) {
+func broadcast(msg string, exclude *Client) {
 	if valid := utils.IsPrintableASCII(msg); !valid {
 		return
 	}
-	broadcastCh <- msg
+	broadcastCh <- BroadcastMessage{Msg: msg, Exclude: exclude}
 
 	utils.LogMessage(msg)
 }

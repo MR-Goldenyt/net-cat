@@ -33,16 +33,16 @@ func handleClient(conn net.Conn) {
 
 		clientsLock.Lock()
 
-		if name == "" || name == "console" {
-			conn.Write([]byte("Invalid name. Try again.\n"))
-			clientsLock.Unlock()
-			continue
-		}
-
 		if len(clients) >= MAX_CLIENTS {
 			conn.Write([]byte("Server is full. Try again later.\n"))
 			clientsLock.Unlock()
 			return
+		}
+
+		if name == "console" || !utils.IsPrintableASCII(name) || (len(name) < 1 || len(name) > 11 ) {
+			conn.Write([]byte("Invalid name. Name must be 1 to 11 characters long and contain only printable ASCII characters.\n"))
+			clientsLock.Unlock()
+			continue
 		}
 
 		if isNameTaken(name) {
@@ -50,6 +50,11 @@ func handleClient(conn net.Conn) {
 			clientsLock.Unlock()
 			continue
 		}
+
+		if strings.Contains(name, " ") {
+			name = utils.FormatName(name)
+		}
+		
 		clientsLock.Unlock()
 		break
 	}
@@ -63,9 +68,9 @@ func handleClient(conn net.Conn) {
 	go writeToClient(client)
 
 	sendHistory(client)
-	joinMsg := utils.FormatMessage("console",fmt.Sprintf("%s has joined our chat...", client.Name))
+	joinMsg := utils.FormatMessage("console", fmt.Sprintf("%s has joined our chat...", client.Name))
 	addToHistory(joinMsg)
-	broadcast(joinMsg)	
+	broadcast(joinMsg, client)
 
 	scanner := bufio.NewScanner(conn)
 	for scanner.Scan() {
@@ -75,7 +80,7 @@ func handleClient(conn net.Conn) {
 		}
 		formatted := utils.FormatMessage(client.Name, msg)
 		addToHistory(formatted)
-		broadcast(formatted)
+		broadcast(formatted, nil)
 	}
 
 	clientsLock.Lock()
@@ -83,9 +88,9 @@ func handleClient(conn net.Conn) {
 	close(client.Ch)
 	clientsLock.Unlock()
 
-	leaveMsg := utils.FormatMessage("console",fmt.Sprintf("%s has left our chat...", client.Name))
+	leaveMsg := utils.FormatMessage("console", fmt.Sprintf("%s has left our chat...", client.Name))
 	addToHistory(leaveMsg)
-	broadcast(leaveMsg)
+	broadcast(leaveMsg,nil)
 }
 
 func writeToClient(client *Client) {
