@@ -39,7 +39,7 @@ func handleClient(conn net.Conn) {
 			return
 		}
 
-		if name == "console" || !utils.IsPrintableASCII(name) || (len(name) < 1 || len(name) > 11 ) {
+		if name == "console" || !utils.IsPrintableASCII(name) || (len(name) < 1 || len(name) > 11) {
 			conn.Write([]byte("Invalid name. Name must be 1 to 11 characters long and contain only printable ASCII characters.\n"))
 			clientsLock.Unlock()
 			continue
@@ -54,7 +54,7 @@ func handleClient(conn net.Conn) {
 		if strings.Contains(name, " ") {
 			name = utils.FormatName(name)
 		}
-		
+
 		clientsLock.Unlock()
 		break
 	}
@@ -78,6 +78,19 @@ func handleClient(conn net.Conn) {
 		if strings.TrimSpace(msg) == "" {
 			continue
 		}
+		if strings.ToLower(msg) == "/help" {
+			conn.Write([]byte(utils.HelpMessage()))
+			continue
+		} else if strings.ToLower(msg) == "/ip" {
+			conn.Write([]byte("Server IP: " + GetOutboundIP() + "\n"))
+			continue
+		} else if strings.ToLower(msg) == "/clear" {
+			client.Ch <- "\033[2J\033[H"
+			continue
+		} else if strings.ToLower(msg) == "/exit" {
+			disconnectClient(client)
+			continue
+		}
 		formatted := utils.FormatMessage(client.Name, msg)
 		addToHistory(formatted)
 		broadcast(formatted, nil)
@@ -90,7 +103,7 @@ func handleClient(conn net.Conn) {
 
 	leaveMsg := utils.FormatMessage("console", fmt.Sprintf("%s has left our chat...", client.Name))
 	addToHistory(leaveMsg)
-	broadcast(leaveMsg,nil)
+	broadcast(leaveMsg, nil)
 }
 
 func writeToClient(client *Client) {
@@ -100,4 +113,12 @@ func writeToClient(client *Client) {
 			return
 		}
 	}
+}
+
+func disconnectClient(client *Client) {
+	clientsLock.Lock()
+	defer clientsLock.Unlock()
+
+	client.Conn.Close() // force disconnect
+	delete(clients, client.Conn)
 }

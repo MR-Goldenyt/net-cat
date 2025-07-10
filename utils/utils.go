@@ -136,6 +136,15 @@ func CloseLogFile() {
 	}
 }
 
+func HelpMessage() string {
+	return "--------------------------------------------------------\n" +
+		"/help       - Show this help message\n" +
+		"/ip         - Display the server's IP address\n" +
+		"/clear      - Clear the chat window (client-side only)\n" +
+		"/exit       - Disconnect from the server\n" +
+		"--------------------------------------------------------\n"
+}
+
 func HandleGracefulExit() {
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
