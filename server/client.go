@@ -39,8 +39,8 @@ func handleClient(conn net.Conn) {
 			return
 		}
 
-		if name == "console" || !utils.IsPrintableASCII(name) || (len(name) < 1 || len(name) > 11) {
-			conn.Write([]byte("Invalid name. Name must be 1 to 11 characters long and contain only printable ASCII characters.\n"))
+		if name == "console" || !utils.IsPrintableASCII(name) || (len(strings.ReplaceAll(name, " ", "")) < 1 || len(strings.ReplaceAll(name, " ", "")) > 14) {
+			conn.Write([]byte("Invalid name. Name must be 1 to 14 characters long and contain only printable ASCII characters.\n"))
 			clientsLock.Unlock()
 			continue
 		}
@@ -78,19 +78,22 @@ func handleClient(conn net.Conn) {
 		if strings.TrimSpace(msg) == "" {
 			continue
 		}
-		if strings.ToLower(msg) == "/help" {
-			conn.Write([]byte(utils.HelpMessage()))
+		if msg == "/help" {
+			client.Ch <- utils.HelpMessage()
 			continue
-		} else if strings.ToLower(msg) == "/ip" {
-			conn.Write([]byte("Server IP: " + GetOutboundIP() + "\n"))
+		} else if msg == "/ip" {
+			client.Ch <- "---------------------------\n" +
+				"Server IP: " + GetOutboundIP() +
+				"\n---------------------------\n"
 			continue
-		} else if strings.ToLower(msg) == "/clear" {
+		} else if msg == "/clear" {
 			client.Ch <- "\033[2J\033[H"
 			continue
-		} else if strings.ToLower(msg) == "/exit" {
+		} else if msg == "/exit" {
 			disconnectClient(client)
 			continue
 		}
+		msg = strings.TrimSpace(msg) // remove this if you dont want to trimspace messages
 		formatted := utils.FormatMessage(client.Name, msg)
 		addToHistory(formatted)
 		broadcast(formatted, nil)
